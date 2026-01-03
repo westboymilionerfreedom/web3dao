@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MakerDaoDefi User Panel</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --primary-blue: #58a6ff;
+            --success-green: #238636;
+            --border-color: #30363d;
+            --text-main: #c9d1d9;
+        }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+        h2 { color: var(--primary-blue); margin-bottom: 25px; font-weight: 600; }
+        .input-group { text-align: left; margin-bottom: 20px; }
+        label { font-size: 12px; color: #8b949e; margin-left: 5px; }
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 5px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: #0d1117;
+            color: white;
+            box-sizing: border-box;
+            font-size: 13px;
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 14px;
+        }
+        .btn-connect { background-color: var(--primary-blue); color: #fff; margin-bottom: 20px; }
+        .btn-connect:hover { opacity: 0.9; }
+        .btn-action { background-color: #21262d; color: var(--text-main); border: 1px solid var(--border-color); }
+        .btn-action:hover:not(:disabled) { background-color: #30363d; border-color: #8b949e; }
+        .btn-action:disabled { opacity: 0.3; cursor: not-allowed; }
+        #status {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #8b949e;
+            border-top: 1px solid var(--border-color);
+            padding-top: 15px;
+            line-height: 1.5;
+        }
+        .wallet-info { font-size: 11px; color: var(--primary-blue); margin-bottom: 10px; word-break: break-all; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>MakerDaoDefi</h2>
+    
+    <button id="connectBtn" class="btn-connect">Connect Wallet</button>
+    <div id="walletAddress" class="wallet-info"></div>
+    
+    <div class="input-group">
+        <label>Sponsor Address (Upline):</label>
+        <input type="text" id="sponsorInput" placeholder="0x... (Optional)">
+    </div>
+    
+    <button id="approveBtn" class="btn-action" disabled>Step 1: Approve USDT</button>
+    <button id="agreeBtn" class="btn-action" disabled>Step 2: Agreement Map</button>
+    <button id="joinBtn" class="btn-action" disabled>Step 3: Become Owner ($1)</button>
+    
+    <div id="status">Status: Waiting for connection...</div>
+</div>
+
+<script>
+    // Configuration from your provided data
+    const CONTRACT_ADDRESS = "0x7d79FD7339Ed0608f87b0DfDD1Aff11F21b5e1A0";
+    const STABLE_COIN_ADDRESS = "0x55d398326f99059fF775485246999027B3197955";
+    const DEFAULT_SPONSOR = "0xFA25770418Bad77E9aF43d9e8BA4C22F9E1FA08A"; 
+
+    const ABI = [
+        "function BeCome_Owner(address Up) external",
+        "function Agreement_Road_Map() external"
+    ];
+
+    const ERC20_ABI = [
+        "function approve(address spender, uint256 amount) public returns (bool)"
+    ];
+
+    let provider, signer, contract, tokenContract;
+
+    async function connect() {
+        if (window.ethereum) {
+            try {
+                provider = new ethers.BrowserProvider(window.ethereum);
+                await provider.send("eth_requestAccounts", []);
+                signer = await provider.getSigner();
+                const address = await signer.getAddress();
+                
+                document.getElementById('walletAddress').innerText = "Wallet: " + address;
+                document.getElementById('status').innerText = "Connected. Follow the steps in order.";
+                
+                document.getElementById('approveBtn').disabled = false;
+                document.getElementById('agreeBtn').disabled = false;
+                document.getElementById('joinBtn').disabled = false;
+
+                contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+                tokenContract = new ethers.Contract(STABLE_COIN_ADDRESS, ERC20_ABI, signer);
+            } catch (err) {
+                document.getElementById('status').innerText = "Error: Connection failed!";
+            }
+        } else {
+            alert("MetaMask not found! Please install it.");
+        }
+    }
+
+    async function approve() {
+        try {
+            document.getElementById('status').innerText = "Sending Approve request...";
+            const amount = ethers.parseUnits("1.0", 18); 
+            const tx = await tokenContract.approve(CONTRACT_ADDRESS, amount);
+            document.getElementById('status').innerText = "Pending confirmation...";
+            await tx.wait();
+            document.getElementById('status').innerText = "USDT Approved Successfully! ✅";
+        } catch (e) { 
+            document.getElementById('status').innerText = "Error during Approval!"; 
+        }
+    }
+
+    async function agree() {
+        try {
+            document.getElementById('status').innerText = "Confirming Agreement...";
+            const tx = await contract.Agreement_Road_Map();
+            await tx.wait();
+            document.getElementById('status').innerText = "Agreement Confirmed! ✅";
+        } catch (e) { 
+            document.getElementById('status').innerText = "Error in Agreement!"; 
+        }
+    }
+
+    async function join() {
+        try {
+            let sponsor = document.getElementById('sponsorInput').value.trim();
+            if (!ethers.isAddress(sponsor)) {
+                sponsor = DEFAULT_SPONSOR;
+            }
+
+            document.getElementById('status').innerText = "Processing Registration...";
+            const tx = await contract.BeCome_Owner(sponsor);
+            document.getElementById('status').innerText = "Waiting for block confirmation...";
+            await tx.wait();
+            document.getElementById('status').innerText = "Success! You are now an Owner! 🚀";
+        } catch (e) { 
+            document.getElementById('status').innerText = "Failed! Check Sponsor or Balance."; 
+        }
+    }
+
+    document.getElementById('connectBtn').onclick = connect;
+    document.getElementById('approveBtn').onclick = approve;
+    document.getElementById('agreeBtn').onclick = agree;
+    document.getElementById('joinBtn').onclick = join;
+</script>
+</body>
+</html>
